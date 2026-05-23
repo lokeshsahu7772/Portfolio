@@ -1,0 +1,1761 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GeoAnalyst Studio — GIS & Remote Sensing Specialist</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=DM+Mono:wght@300;400;500&family=Crimson+Pro:ital,wght@0,300;0,400;0,600;1,300;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #0d1117;
+    --paper: #f5f0e8;
+    --parchment: #ede5d0;
+    --terrain: #2d4a3e;
+    --water: #1a3a5c;
+    --contour: #8b6914;
+    --accent: #c8832a;
+    --accent2: #4a7c6f;
+    --light-line: rgba(139,105,20,0.15);
+    --text-muted: #6b5e4a;
+    --sidebar-bg: #111820;
+    --sidebar-text: #c9d4e0;
+    --card-bg: rgba(255,255,255,0.55);
+    --shadow: 0 4px 32px rgba(13,17,23,0.12);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: 'Crimson Pro', serif;
+    background: var(--paper);
+    color: var(--ink);
+    min-height: 100vh;
+    display: flex;
+    overflow-x: hidden;
+  }
+
+  /* ── TOPOGRAPHIC GRID OVERLAY ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(var(--light-line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--light-line) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ──────────────── SIDEBAR ──────────────── */
+  #sidebar {
+    position: fixed;
+    left: 0; top: 0; bottom: 0;
+    width: 230px;
+    background: var(--sidebar-bg);
+    display: flex;
+    flex-direction: column;
+    z-index: 100;
+    overflow: hidden;
+  }
+
+  #sidebar::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+      135deg,
+      rgba(255,255,255,0.015) 0px,
+      rgba(255,255,255,0.015) 1px,
+      transparent 1px,
+      transparent 12px
+    );
+  }
+
+  .sidebar-brand {
+    padding: 28px 22px 20px;
+    border-bottom: 1px solid rgba(255,255,255,0.07);
+    position: relative;
+  }
+
+  .brand-coord {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    color: var(--accent);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  .brand-name {
+    font-family: 'Playfair Display', serif;
+    font-size: 17px;
+    font-weight: 700;
+    color: #fff;
+    line-height: 1.25;
+    letter-spacing: 0.01em;
+  }
+
+  .brand-title {
+    font-family: 'DM Mono', monospace;
+    font-size: 9.5px;
+    color: var(--sidebar-text);
+    opacity: 0.6;
+    margin-top: 5px;
+    letter-spacing: 0.08em;
+  }
+
+  /* Avatar circle */
+  .avatar-wrap {
+    display: flex;
+    justify-content: center;
+    padding: 22px 0 14px;
+    position: relative;
+  }
+
+  .avatar {
+    width: 72px; height: 72px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--terrain) 0%, var(--water) 100%);
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Playfair Display', serif;
+    font-size: 28px;
+    font-weight: 700;
+    color: white;
+    border: 3px solid var(--accent);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .avatar::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+      45deg,
+      transparent,
+      transparent 6px,
+      rgba(255,255,255,0.04) 6px,
+      rgba(255,255,255,0.04) 7px
+    );
+  }
+
+  nav { padding: 8px 0; flex: 1; }
+
+  .nav-section-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 8.5px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--accent);
+    padding: 14px 22px 6px;
+    opacity: 0.8;
+  }
+
+  nav a {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 22px;
+    color: var(--sidebar-text);
+    text-decoration: none;
+    font-family: 'DM Mono', monospace;
+    font-size: 11.5px;
+    letter-spacing: 0.04em;
+    transition: all 0.2s;
+    position: relative;
+    opacity: 0.75;
+  }
+
+  nav a:hover, nav a.active {
+    opacity: 1;
+    color: #fff;
+    background: rgba(255,255,255,0.05);
+  }
+
+  nav a::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 2px;
+    background: var(--accent);
+    transform: scaleY(0);
+    transition: transform 0.2s;
+  }
+
+  nav a:hover::before, nav a.active::before { transform: scaleY(1); }
+
+  .nav-icon {
+    width: 16px; height: 16px;
+    opacity: 0.7;
+    flex-shrink: 0;
+  }
+
+  /* CV Download */
+  .cv-download {
+    margin: 12px 16px 6px;
+    padding: 11px 14px;
+    background: linear-gradient(135deg, var(--accent) 0%, #a0620a 100%);
+    border-radius: 6px;
+    display: flex; align-items: center; gap: 9px;
+    color: #fff;
+    text-decoration: none;
+    font-family: 'DM Mono', monospace;
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    transition: all 0.25s;
+    cursor: pointer;
+    border: none;
+    width: calc(100% - 32px);
+  }
+
+  .cv-download:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 20px rgba(200,131,42,0.4);
+  }
+
+  /* Service Request CTA in sidebar */
+  .service-cta {
+    margin: 8px 16px 20px;
+    padding: 11px 14px;
+    background: transparent;
+    border: 1px solid rgba(74,124,111,0.5);
+    border-radius: 6px;
+    display: flex; align-items: center; gap: 9px;
+    color: var(--accent2);
+    text-decoration: none;
+    font-family: 'DM Mono', monospace;
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    transition: all 0.25s;
+    cursor: pointer;
+    width: calc(100% - 32px);
+  }
+
+  .service-cta:hover {
+    background: rgba(74,124,111,0.15);
+    border-color: var(--accent2);
+    color: #7ec8b8;
+  }
+
+  /* Status indicator */
+  .availability {
+    padding: 14px 22px;
+    border-top: 1px solid rgba(255,255,255,0.07);
+    display: flex; align-items: center; gap: 8px;
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    color: var(--sidebar-text);
+    opacity: 0.6;
+    letter-spacing: 0.05em;
+  }
+
+  .dot-green {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: #4ade80;
+    box-shadow: 0 0 6px rgba(74,222,128,0.6);
+    flex-shrink: 0;
+    animation: pulse-green 2.5s infinite;
+  }
+
+  @keyframes pulse-green {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  /* ──────────────── MAIN CONTENT ──────────────── */
+  #main {
+    margin-left: 230px;
+    flex: 1;
+    padding: 0;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* ── HERO ── */
+  #hero {
+    background: linear-gradient(160deg, var(--water) 0%, var(--terrain) 55%, #1e3325 100%);
+    padding: 70px 60px 60px;
+    position: relative;
+    overflow: hidden;
+    min-height: 380px;
+    display: flex;
+    align-items: flex-end;
+  }
+
+  /* Topographic contour lines in hero */
+  #hero::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image:
+      radial-gradient(ellipse 800px 600px at 70% 50%, rgba(200,131,42,0.06) 0%, transparent 60%),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='400'%3E%3Cpath d='M0,200 Q150,150 300,200 T600,200' fill='none' stroke='rgba(200,131,42,0.08)' stroke-width='1'/%3E%3Cpath d='M0,220 Q150,170 300,220 T600,220' fill='none' stroke='rgba(200,131,42,0.06)' stroke-width='1'/%3E%3Cpath d='M0,240 Q150,190 300,240 T600,240' fill='none' stroke='rgba(200,131,42,0.05)' stroke-width='1'/%3E%3Cpath d='M0,180 Q150,130 300,180 T600,180' fill='none' stroke='rgba(200,131,42,0.06)' stroke-width='1'/%3E%3Cpath d='M0,160 Q150,110 300,160 T600,160' fill='none' stroke='rgba(200,131,42,0.04)' stroke-width='1'/%3E%3Cpath d='M0,260 Q150,210 300,260 T600,260' fill='none' stroke='rgba(200,131,42,0.04)' stroke-width='1'/%3E%3C/svg%3E");
+    background-size: cover;
+  }
+
+  /* Coordinate grid overlay */
+  #hero::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+    background-size: 60px 60px;
+  }
+
+  .hero-content { position: relative; z-index: 2; max-width: 700px; }
+
+  .hero-tag {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 14px;
+    display: flex; align-items: center; gap: 10px;
+  }
+
+  .hero-tag::before {
+    content: '';
+    display: inline-block;
+    width: 24px; height: 1px;
+    background: var(--accent);
+  }
+
+  h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: 52px;
+    font-weight: 900;
+    color: #fff;
+    line-height: 1.08;
+    letter-spacing: -0.01em;
+    margin-bottom: 16px;
+  }
+
+  h1 em {
+    font-style: italic;
+    color: var(--accent);
+  }
+
+  .hero-desc {
+    font-family: 'Crimson Pro', serif;
+    font-size: 18px;
+    color: rgba(255,255,255,0.72);
+    line-height: 1.6;
+    max-width: 520px;
+    font-weight: 300;
+  }
+
+  .hero-stats {
+    display: flex; gap: 40px;
+    margin-top: 36px;
+  }
+
+  .stat-item { text-align: left; }
+
+  .stat-num {
+    font-family: 'Playfair Display', serif;
+    font-size: 32px;
+    font-weight: 700;
+    color: var(--accent);
+    line-height: 1;
+  }
+
+  .stat-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: rgba(255,255,255,0.45);
+    margin-top: 4px;
+  }
+
+  /* ── CONTENT AREA ── */
+  #content {
+    padding: 60px;
+    display: grid;
+    grid-template-columns: 1fr 280px;
+    gap: 48px;
+    max-width: 1200px;
+  }
+
+  /* ── SECTION TITLES ── */
+  .section-header {
+    display: flex; align-items: baseline; gap: 16px;
+    margin-bottom: 32px;
+  }
+
+  .section-num {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    color: var(--accent);
+    opacity: 0.7;
+  }
+
+  h2 {
+    font-family: 'Playfair Display', serif;
+    font-size: 30px;
+    font-weight: 700;
+    color: var(--ink);
+    letter-spacing: -0.01em;
+    line-height: 1;
+  }
+
+  h2 .rule {
+    display: block;
+    width: 40px; height: 2px;
+    background: var(--accent);
+    margin-top: 8px;
+  }
+
+  /* ──────────────── SERVICES SECTION ──────────────── */
+  #services { scroll-margin-top: 20px; }
+
+  .services-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    margin-bottom: 24px;
+  }
+
+  .service-card {
+    background: var(--card-bg);
+    border: 1px solid rgba(139,105,20,0.15);
+    border-radius: 10px;
+    overflow: hidden;
+    transition: all 0.3s;
+    backdrop-filter: blur(4px);
+    box-shadow: var(--shadow);
+    cursor: pointer;
+  }
+
+  .service-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 12px 40px rgba(13,17,23,0.16);
+    border-color: rgba(200,131,42,0.3);
+  }
+
+  /* Map preview SVG area */
+  .map-preview {
+    height: 130px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .map-preview svg { width: 100%; height: 100%; }
+
+  .card-body {
+    padding: 16px 18px 18px;
+  }
+
+  .card-tag {
+    font-family: 'DM Mono', monospace;
+    font-size: 8.5px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 6px;
+    opacity: 0.8;
+  }
+
+  .card-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--ink);
+    margin-bottom: 7px;
+    line-height: 1.2;
+  }
+
+  .card-desc {
+    font-size: 13.5px;
+    color: var(--text-muted);
+    line-height: 1.55;
+    font-weight: 300;
+  }
+
+  .card-tools {
+    margin-top: 10px;
+    display: flex; flex-wrap: wrap; gap: 5px;
+  }
+
+  .tool-pill {
+    font-family: 'DM Mono', monospace;
+    font-size: 8px;
+    padding: 3px 8px;
+    background: rgba(45,74,62,0.1);
+    color: var(--terrain);
+    border-radius: 3px;
+    letter-spacing: 0.06em;
+    border: 1px solid rgba(45,74,62,0.2);
+  }
+
+  /* ──────────────── PORTFOLIO SECTION ──────────────── */
+  #portfolio {
+    margin-top: 52px;
+    scroll-margin-top: 20px;
+  }
+
+  .portfolio-tabs {
+    display: flex; gap: 0;
+    margin-bottom: 28px;
+    border-bottom: 2px solid var(--light-line);
+  }
+
+  .tab-btn {
+    font-family: 'DM Mono', monospace;
+    font-size: 10.5px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 8px 18px;
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    position: relative;
+    transition: color 0.2s;
+  }
+
+  .tab-btn.active { color: var(--ink); }
+
+  .tab-btn::after {
+    content: '';
+    position: absolute;
+    bottom: -2px; left: 0; right: 0;
+    height: 2px;
+    background: var(--accent);
+    transform: scaleX(0);
+    transition: transform 0.2s;
+  }
+
+  .tab-btn.active::after { transform: scaleX(1); }
+
+  .tab-panel { display: none; }
+  .tab-panel.active { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+  .project-card {
+    background: var(--card-bg);
+    border: 1px solid var(--light-line);
+    border-radius: 8px;
+    padding: 18px;
+    transition: all 0.25s;
+    backdrop-filter: blur(4px);
+  }
+
+  .project-card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(200,131,42,0.25);
+    box-shadow: 0 8px 28px rgba(13,17,23,0.1);
+  }
+
+  .project-year {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    color: var(--accent);
+    letter-spacing: 0.1em;
+    margin-bottom: 6px;
+  }
+
+  .project-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--ink);
+    margin-bottom: 6px;
+    line-height: 1.3;
+  }
+
+  .project-desc {
+    font-size: 13px;
+    color: var(--text-muted);
+    line-height: 1.5;
+    font-weight: 300;
+  }
+
+  .project-tag {
+    display: inline-block;
+    margin-top: 10px;
+    font-family: 'DM Mono', monospace;
+    font-size: 8px;
+    padding: 3px 8px;
+    background: rgba(26,58,92,0.08);
+    color: var(--water);
+    border-radius: 3px;
+    letter-spacing: 0.06em;
+    border: 1px solid rgba(26,58,92,0.15);
+  }
+
+  /* ──────────────── ABOUT SECTION ──────────────── */
+  #about {
+    margin-top: 52px;
+    scroll-margin-top: 20px;
+  }
+
+  .about-text {
+    font-size: 16px;
+    line-height: 1.72;
+    color: var(--ink);
+    font-weight: 300;
+    max-width: 620px;
+  }
+
+  .about-text strong { font-weight: 600; color: var(--terrain); }
+
+  .skills-grid {
+    margin-top: 28px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+  }
+
+  .skill-block {
+    background: rgba(45,74,62,0.06);
+    border: 1px solid rgba(45,74,62,0.15);
+    border-radius: 7px;
+    padding: 14px;
+  }
+
+  .skill-block-title {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--terrain);
+    margin-bottom: 8px;
+  }
+
+  .skill-block-items {
+    font-size: 12.5px;
+    color: var(--text-muted);
+    line-height: 1.8;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+  }
+
+  /* ──────────────── CONTACT SECTION ──────────────── */
+  #contact {
+    margin-top: 52px;
+    scroll-margin-top: 20px;
+  }
+
+  .contact-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-top: 8px;
+  }
+
+  .contact-item {
+    display: flex; gap: 12px; align-items: flex-start;
+    padding: 16px;
+    background: var(--card-bg);
+    border: 1px solid var(--light-line);
+    border-radius: 8px;
+    backdrop-filter: blur(4px);
+  }
+
+  .contact-icon {
+    width: 36px; height: 36px; border-radius: 7px;
+    background: rgba(200,131,42,0.12);
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    font-size: 16px;
+  }
+
+  .contact-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 8.5px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 3px;
+  }
+
+  .contact-value {
+    font-size: 14px;
+    color: var(--ink);
+    font-weight: 400;
+  }
+
+  /* ──────────────── RIGHT SIDEBAR ──────────────── */
+  .right-panel { padding-top: 0; }
+
+  .widget {
+    background: var(--card-bg);
+    border: 1px solid var(--light-line);
+    border-radius: 10px;
+    padding: 20px;
+    margin-bottom: 20px;
+    backdrop-filter: blur(4px);
+    box-shadow: var(--shadow);
+  }
+
+  .widget-title {
+    font-family: 'DM Mono', monospace;
+    font-size: 9.5px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--light-line);
+  }
+
+  /* CV widget */
+  .cv-widget-btn {
+    width: 100%;
+    padding: 12px;
+    background: linear-gradient(135deg, var(--ink) 0%, #1e2a38 100%);
+    color: white;
+    border: none;
+    border-radius: 7px;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    transition: all 0.25s;
+    text-decoration: none;
+  }
+
+  .cv-widget-btn:hover {
+    background: linear-gradient(135deg, var(--accent) 0%, #a0620a 100%);
+    transform: translateY(-1px);
+    box-shadow: 0 6px 20px rgba(200,131,42,0.35);
+  }
+
+  .cv-meta {
+    margin-top: 10px;
+    font-family: 'DM Mono', monospace;
+    font-size: 8.5px;
+    color: var(--text-muted);
+    text-align: center;
+    letter-spacing: 0.05em;
+  }
+
+  /* Quick services list */
+  .service-list-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--light-line);
+    font-size: 13.5px;
+    color: var(--ink);
+    cursor: pointer;
+    transition: color 0.2s;
+  }
+
+  .service-list-item:last-child { border-bottom: none; }
+  .service-list-item:hover { color: var(--accent); }
+
+  .service-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--accent2);
+    flex-shrink: 0;
+  }
+
+  /* Expertise meter */
+  .meter-item { margin-bottom: 12px; }
+
+  .meter-label {
+    display: flex; justify-content: space-between;
+    font-family: 'DM Mono', monospace;
+    font-size: 9.5px;
+    color: var(--text-muted);
+    margin-bottom: 5px;
+    letter-spacing: 0.05em;
+  }
+
+  .meter-bar {
+    height: 4px;
+    background: rgba(139,105,20,0.15);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .meter-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--terrain), var(--accent));
+    border-radius: 2px;
+    transition: width 1.5s ease;
+  }
+
+  /* CTA widget */
+  .cta-widget-btn {
+    width: 100%;
+    padding: 13px;
+    background: linear-gradient(135deg, var(--terrain) 0%, var(--water) 100%);
+    color: white;
+    border: none;
+    border-radius: 7px;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 9px;
+    transition: all 0.25s;
+    margin-top: 6px;
+    text-transform: uppercase;
+  }
+
+  .cta-widget-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 20px rgba(45,74,62,0.4);
+  }
+
+  .cta-desc {
+    font-size: 13px;
+    color: var(--text-muted);
+    line-height: 1.55;
+    font-weight: 300;
+    margin-bottom: 4px;
+  }
+
+  /* ──────────────── POPUP OVERLAY ──────────────── */
+  #popup-overlay {
+    position: fixed; inset: 0;
+    background: rgba(13,17,23,0.75);
+    backdrop-filter: blur(6px);
+    z-index: 1000;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+
+  #popup-overlay.show { display: flex; }
+
+  .popup {
+    background: var(--paper);
+    border-radius: 14px;
+    width: 100%;
+    max-width: 520px;
+    overflow: hidden;
+    box-shadow: 0 24px 80px rgba(13,17,23,0.4);
+    animation: popup-in 0.35s cubic-bezier(0.34,1.56,0.64,1);
+    position: relative;
+  }
+
+  @keyframes popup-in {
+    from { opacity: 0; transform: scale(0.88) translateY(20px); }
+    to   { opacity: 1; transform: scale(1) translateY(0); }
+  }
+
+  .popup-header {
+    background: linear-gradient(135deg, var(--water) 0%, var(--terrain) 100%);
+    padding: 26px 28px 22px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .popup-header::before {
+    content: '';
+    position: absolute; inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.04) 1px, transparent 1px);
+    background-size: 30px 30px;
+  }
+
+  .popup-tag {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.2em;
+    color: var(--accent);
+    margin-bottom: 6px;
+    position: relative;
+  }
+
+  .popup-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 24px;
+    font-weight: 700;
+    color: white;
+    position: relative;
+    line-height: 1.2;
+  }
+
+  .popup-sub {
+    font-size: 14px;
+    color: rgba(255,255,255,0.6);
+    margin-top: 6px;
+    font-weight: 300;
+    position: relative;
+  }
+
+  .popup-close {
+    position: absolute;
+    top: 16px; right: 16px;
+    width: 30px; height: 30px;
+    background: rgba(255,255,255,0.12);
+    border: none;
+    border-radius: 50%;
+    color: rgba(255,255,255,0.7);
+    font-size: 16px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s;
+    z-index: 2;
+    line-height: 1;
+  }
+
+  .popup-close:hover { background: rgba(255,255,255,0.2); color: white; }
+
+  .popup-body { padding: 28px; }
+
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+  .form-group { margin-bottom: 16px; }
+
+  .form-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+    display: block;
+  }
+
+  .form-input, .form-select, .form-textarea {
+    width: 100%;
+    padding: 10px 13px;
+    background: rgba(255,255,255,0.7);
+    border: 1.5px solid rgba(139,105,20,0.2);
+    border-radius: 6px;
+    font-family: 'Crimson Pro', serif;
+    font-size: 15px;
+    color: var(--ink);
+    transition: all 0.2s;
+    outline: none;
+  }
+
+  .form-input:focus, .form-select:focus, .form-textarea:focus {
+    border-color: var(--accent);
+    background: white;
+    box-shadow: 0 0 0 3px rgba(200,131,42,0.12);
+  }
+
+  .form-textarea { resize: vertical; min-height: 80px; }
+
+  .form-select { cursor: pointer; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%238b6914' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; padding-right: 32px; }
+
+  .submit-btn {
+    width: 100%;
+    padding: 14px;
+    background: linear-gradient(135deg, var(--terrain) 0%, var(--water) 100%);
+    color: white;
+    border: none;
+    border-radius: 7px;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    cursor: pointer;
+    margin-top: 4px;
+    transition: all 0.25s;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+
+  .submit-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 24px rgba(45,74,62,0.4);
+  }
+
+  .form-note {
+    font-family: 'DM Mono', monospace;
+    font-size: 8.5px;
+    color: var(--text-muted);
+    text-align: center;
+    margin-top: 12px;
+    letter-spacing: 0.04em;
+    opacity: 0.7;
+  }
+
+  /* ── SUCCESS STATE ── */
+  #success-msg {
+    display: none;
+    text-align: center;
+    padding: 20px 0 10px;
+  }
+
+  #success-msg .check {
+    width: 56px; height: 56px;
+    background: linear-gradient(135deg, var(--terrain), var(--accent2));
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 26px;
+    margin: 0 auto 14px;
+  }
+
+  #success-msg h3 {
+    font-family: 'Playfair Display', serif;
+    font-size: 22px;
+    margin-bottom: 8px;
+  }
+
+  #success-msg p {
+    font-size: 15px;
+    color: var(--text-muted);
+    line-height: 1.5;
+  }
+
+  /* ── FOOTER ── */
+  footer {
+    grid-column: 1 / -1;
+    padding: 30px 0 0;
+    border-top: 1px solid var(--light-line);
+    margin-top: 52px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .footer-coord {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    color: var(--text-muted);
+    letter-spacing: 0.1em;
+    opacity: 0.6;
+  }
+
+  .footer-copy {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    color: var(--text-muted);
+    opacity: 0.5;
+    letter-spacing: 0.05em;
+  }
+
+  /* ── SCROLLBAR ── */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--parchment); }
+  ::-webkit-scrollbar-thumb { background: rgba(139,105,20,0.3); border-radius: 3px; }
+
+  /* ── ENTRY ANIMATIONS ── */
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(24px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .fade-up { animation: fade-up 0.6s ease both; }
+  .fade-up:nth-child(1) { animation-delay: 0.05s; }
+  .fade-up:nth-child(2) { animation-delay: 0.15s; }
+  .fade-up:nth-child(3) { animation-delay: 0.25s; }
+  .fade-up:nth-child(4) { animation-delay: 0.35s; }
+</style>
+</head>
+<body>
+
+<!-- ════════════════ LEFT SIDEBAR ════════════════ -->
+<aside id="sidebar">
+  <div class="sidebar-brand">
+    <div class="brand-coord">22.7196° N, 75.8577° E · GIS ANALYST</div>
+    <div class="brand-name">LOKESH SAHU<br>Studio</div>
+    <div class="brand-title">Remote Sensing & Spatial Data</div>
+  </div>
+
+  <div class="avatar-wrap">
+    <img src="profile.jpg" alt="Lokesh Sahu" style="width: 100px; height: 100px; border-radius: 50%; object-fit: cover; border: 2px solid var(--accent);">
+  </div>
+
+  <nav>
+    <div class="nav-section-label">Navigate</div>
+    <a href="#hero" class="active" onclick="setActive(this)">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="none"><rect x="1" y="1" width="6" height="6" rx="1" stroke="currentColor" stroke-width="1.2"/><rect x="9" y="1" width="6" height="6" rx="1" stroke="currentColor" stroke-width="1.2"/><rect x="1" y="9" width="6" height="6" rx="1" stroke="currentColor" stroke-width="1.2"/><rect x="9" y="9" width="6" height="6" rx="1" stroke="currentColor" stroke-width="1.2"/></svg>
+      Home
+    </a>
+    <a href="#services" onclick="setActive(this)">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="none"><path d="M2 4h12M2 8h12M2 12h7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      Services
+    </a>
+    <a href="#portfolio" onclick="setActive(this)">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="none"><path d="M1 5h14v9a1 1 0 01-1 1H2a1 1 0 01-1-1V5z" stroke="currentColor" stroke-width="1.2"/><path d="M5 5V3a1 1 0 011-1h4a1 1 0 011 1v2" stroke="currentColor" stroke-width="1.2"/></svg>
+      Portfolio
+    </a>
+    <a href="#about" onclick="setActive(this)">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="5" r="3" stroke="currentColor" stroke-width="1.2"/><path d="M2 14c0-3.314 2.686-6 6-6s6 2.686 6 6" stroke="currentColor" stroke-width="1.2"/></svg>
+      About
+    </a>
+    <a href="#contact" onclick="setActive(this)">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="none"><rect x="1" y="3" width="14" height="10" rx="1.5" stroke="currentColor" stroke-width="1.2"/><path d="M1 5l7 5 7-5" stroke="currentColor" stroke-width="1.2"/></svg>
+      Contact
+    </a>
+  </nav>
+
+  <a class="cv-download" href="Lokesh_Sahu_GIS_Accenture_CV.docx" download>
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+        <path d="M8 1v9M8 10l-3-3M8 10l3-3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M2 13h12" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+    </svg>
+    Download CV
+  </a>
+
+  <button class="service-cta" onclick="openPopup()">
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.3"/><path d="M8 5v4M8 11v.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+    Service Request
+  </button>
+
+  <div class="availability">
+    <span class="dot-green"></span>
+    Available for US Shift
+  </div>
+</aside>
+
+<main id="main">
+
+  <section id="hero">
+    <div class="hero-content">
+      <div class="hero-tag">Enterprise GIS Workflows</div>
+      <h1>Mapping the <em>Unseen</em><br>World</h1>
+      <p class="hero-desc">
+        Results-driven GIS Analyst specializing in spatial analysis, satellite image processing, and Python-based automation. I transform complex geodata into actionable insights for business clients, environmental planning, and stakeholder reporting.
+      </p>
+      <div class="hero-stats">
+        <div class="stat-item">
+          <div class="stat-num">3+</div>
+          <div class="stat-label">Years Pro/Academic Exp</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-num">90%</div>
+          <div class="stat-label">LULC Accuracy</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-num">150+</div>
+          <div class="stat-label">Features Digitized</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div id="content">
+
+    <div class="left-col">
+
+      <section id="services">
+        <div class="section-header">
+          <span class="section-num">01 —</span>
+          <h2>Services <span class="rule"></span></h2>
+        </div>
+
+        <div class="services-grid">
+          <div class="service-card fade-up">
+            <div class="map-preview">
+              <svg viewBox="0 0 300 130" xmlns="http://www.w3.org/2000/svg">
+                <rect width="300" height="130" fill="#1a3a5c"/>
+                <rect width="300" height="130" fill="url(#grid1)" opacity="0.3"/>
+                <defs>
+                  <pattern id="grid1" width="20" height="20" patternUnits="userSpaceOnUse">
+                    <path d="M20 0H0V20" fill="none" stroke="rgba(200,200,255,0.15)" stroke-width="0.5"/>
+                  </pattern>
+                </defs>
+                <polygon points="40,30 90,20 120,50 100,90 55,85 30,60" fill="rgba(74,124,111,0.5)" stroke="#4a7c6f" stroke-width="1.5"/>
+                <polygon points="130,25 180,15 210,45 195,80 155,85 125,60" fill="rgba(74,124,111,0.35)" stroke="#4a7c6f" stroke-width="1.5"/>
+                <polygon points="50,95 95,88 110,115 65,120 40,108" fill="rgba(200,131,42,0.4)" stroke="#c8832a" stroke-width="1.5"/>
+                <polygon points="220,30 270,22 285,60 265,95 220,88 200,62" fill="rgba(74,124,111,0.45)" stroke="#4a7c6f" stroke-width="1.5"/>
+                <path d="M20,70 Q60,55 100,70 Q150,85 200,70 Q240,55 285,65" fill="none" stroke="rgba(200,131,42,0.8)" stroke-width="2"/>
+                <circle cx="40" cy="30" r="3" fill="#c8832a"/><circle cx="90" cy="20" r="3" fill="#c8832a"/>
+                <circle cx="130" cy="25" r="3" fill="#c8832a"/><circle cx="220" cy="30" r="3" fill="#c8832a"/>
+                <rect x="8" y="8" width="60" height="16" rx="2" fill="rgba(0,0,0,0.5)"/>
+                <text x="12" y="20" font-family="monospace" font-size="7" fill="#c8832a">DATABASE MGMT</text>
+              </svg>
+            </div>
+            <div class="card-body">
+              <div class="card-tag">Vector · Raster · Geodatabase</div>
+              <div class="card-title">Geodatabase & Digitization</div>
+              <div class="card-desc">Standardizing CRS projections, managing enterprise metadata schemas, and ensuring spatial QA/QC integrity across all deliverables.</div>
+              <div class="card-tools">
+                <span class="tool-pill">ArcGIS Pro</span>
+                <span class="tool-pill">QGIS 3.x</span>
+                <span class="tool-pill">Shapefile</span>
+                <span class="tool-pill">GeoJSON</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="service-card fade-up">
+            <div class="map-preview">
+              <svg viewBox="0 0 300 130" xmlns="http://www.w3.org/2000/svg">
+                <rect width="300" height="130" fill="#0d1117"/>
+                <defs>
+                  <linearGradient id="th1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#2d4a3e"/><stop offset="100%" stop-color="#1a3a5c"/></linearGradient>
+                </defs>
+                <path d="M20,20 L100,15 L110,60 L60,70 L20,55 Z" fill="#1a3a5c" stroke="#c8832a" stroke-width="0.8" opacity="0.9"/>
+                <path d="M100,15 L180,10 L185,65 L110,60 Z" fill="#2d4a3e" stroke="#c8832a" stroke-width="0.8" opacity="0.9"/>
+                <path d="M180,10 L265,18 L270,70 L185,65 Z" fill="#4a7c6f" stroke="#c8832a" stroke-width="0.8" opacity="0.9"/>
+                <path d="M20,55 L60,70 L65,110 L20,112 Z" fill="#c8832a" stroke="#8b6914" stroke-width="0.8" opacity="0.7"/>
+                <path d="M60,70 L110,60 L115,110 L65,110 Z" fill="#a0620a" stroke="#8b6914" stroke-width="0.8" opacity="0.8"/>
+                <path d="M110,60 L185,65 L188,112 L115,110 Z" fill="#8b6914" stroke="#c8832a" stroke-width="0.8" opacity="0.7"/>
+                <path d="M185,65 L270,70 L272,112 L188,112 Z" fill="#2d4a3e" stroke="#c8832a" stroke-width="0.8" opacity="0.9"/>
+                <defs>
+                  <linearGradient id="leg1" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stop-color="#1a3a5c"/><stop offset="50%" stop-color="#8b6914"/><stop offset="100%" stop-color="#4a7c6f"/>
+                  </linearGradient>
+                </defs>
+                <rect x="200" y="8" width="70" height="7" rx="1" fill="url(#leg1)"/>
+                <text x="200" y="22" font-family="monospace" font-size="6" fill="#c8832a">LOW</text>
+                <text x="255" y="22" font-family="monospace" font-size="6" fill="#c8832a">HIGH</text>
+                <text x="215" y="7" font-family="monospace" font-size="5" fill="rgba(255,255,255,0.4)">THEMATIC MAP</text>
+              </svg>
+            </div>
+            <div class="card-body">
+              <div class="card-tag">Choropleth · Dot · Proportional Symbol</div>
+              <div class="card-title">Thematic Mapping</div>
+              <div class="card-desc">Crafting visually compelling thematic maps that communicate spatial patterns, distributions and relationships for reports and publications.</div>
+              <div class="card-tools">
+                <span class="tool-pill">ArcMap</span>
+                <span class="tool-pill">QGIS</span>
+                <span class="tool-pill">Illustrator</span>
+                <span class="tool-pill">Python</span>
+              </div>
+            </div>
+          </div>
+
+         <div class="service-card fade-up">
+            <div class="map-preview">
+              <svg viewBox="0 0 300 130" xmlns="http://www.w3.org/2000/svg">
+                <rect width="300" height="130" fill="#0a1520"/>
+                <rect x="0" y="0" width="75" height="65" fill="#1a6b3a" opacity="0.85"/>
+                <rect x="75" y="0" width="75" height="65" fill="#2d8a5e" opacity="0.85"/>
+                <rect x="150" y="0" width="75" height="65" fill="#8b3a1a" opacity="0.85"/>
+                <rect x="225" y="0" width="75" height="65" fill="#c8832a" opacity="0.85"/>
+                <rect x="0" y="65" width="75" height="65" fill="#1a3a5c" opacity="0.85"/>
+                <rect x="75" y="65" width="75" height="65" fill="#4a7c6f" opacity="0.85"/>
+                <rect x="150" y="65" width="75" height="65" fill="#2d4a3e" opacity="0.85"/>
+                <rect x="225" y="65" width="75" height="65" fill="#6b4a2d" opacity="0.85"/>
+                <path d="M75,0 V130 M150,0 V130 M225,0 V130 M0,65 H300" stroke="rgba(255,255,255,0.12)" stroke-width="0.8"/>
+                <text x="37" y="38" font-family="monospace" font-size="7" fill="white" text-anchor="middle">FOREST</text>
+                <text x="112" y="38" font-family="monospace" font-size="7" fill="white" text-anchor="middle">AGRI</text>
+                <text x="187" y="38" font-family="monospace" font-size="7" fill="white" text-anchor="middle">URBAN</text>
+                <text x="262" y="38" font-family="monospace" font-size="7" fill="white" text-anchor="middle">BARREN</text>
+                <text x="37" y="100" font-family="monospace" font-size="7" fill="white" text-anchor="middle">WATER</text>
+                <text x="112" y="100" font-family="monospace" font-size="7" fill="white" text-anchor="middle">WETLAND</text>
+                <text x="187" y="100" font-family="monospace" font-size="7" fill="white" text-anchor="middle">SHRUB</text>
+                <text x="262" y="100" font-family="monospace" font-size="7" fill="white" text-anchor="middle">SOIL</text>
+                <rect x="4" y="4" width="70" height="10" rx="1" fill="rgba(0,0,0,0.4)"/>
+                <text x="8" y="12" font-family="monospace" font-size="7" fill="#c8832a">LULC · SENTINEL</text>
+              </svg>
+            </div>
+            <div class="card-body">
+              <div class="card-tag">Classification · Change Detection · GEE</div>
+              <div class="card-title">LULC Change Detection</div>
+              <div class="card-desc">Performed multi-temporal supervised image classification achieving 90%+ accuracy. Generated change detection matrices quantifying urban expansion and vegetation loss.</div>
+              <div class="card-tools">
+                <span class="tool-pill">Google Earth Engine</span>
+                <span class="tool-pill">JavaScript API</span>
+                <span class="tool-pill">Sentinel-2</span>
+                <span class="tool-pill">Landsat</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="service-card fade-up">
+            <div class="map-preview">
+              <svg viewBox="0 0 300 130" xmlns="http://www.w3.org/2000/svg">
+                <rect width="300" height="130" fill="#0e1e12"/>
+                <defs>
+                  <radialGradient id="dem1" cx="40%" cy="45%" r="50%">
+                    <stop offset="0%" stop-color="#8b6914" stop-opacity="0.6"/>
+                    <stop offset="40%" stop-color="#4a7c6f" stop-opacity="0.4"/>
+                    <stop offset="100%" stop-color="#1a3a5c" stop-opacity="0.2"/>
+                  </radialGradient>
+                </defs>
+                <rect width="300" height="130" fill="url(#dem1)"/>
+                <path d="M60,100 Q80,85 120,78 Q160,70 190,75 Q220,80 240,95" fill="none" stroke="rgba(200,131,42,0.7)" stroke-width="1.2"/>
+                <path d="M70,85 Q95,70 130,62 Q165,54 195,60 Q225,65 245,80" fill="none" stroke="rgba(200,131,42,0.6)" stroke-width="1"/>
+                <path d="M80,70 Q108,55 140,48 Q170,40 200,46 Q228,52 248,65" fill="none" stroke="rgba(200,131,42,0.5)" stroke-width="0.8"/>
+                <path d="M95,55 Q122,42 150,36 Q178,28 205,34 Q230,40 250,52" fill="none" stroke="rgba(200,131,42,0.4)" stroke-width="0.7"/>
+                <path d="M112,42 Q138,30 162,25 Q188,18 210,24" fill="none" stroke="rgba(200,131,42,0.35)" stroke-width="0.6"/>
+                <path d="M130,30 Q150,20 172,16" fill="none" stroke="rgba(200,131,42,0.3)" stroke-width="0.5"/>
+                <path d="M155,18 Q150,40 145,65 Q140,88 138,110" fill="none" stroke="#4a9fe0" stroke-width="1.8" opacity="0.8"/>
+                <path d="M120,55 Q132,62 145,65" fill="none" stroke="#4a9fe0" stroke-width="1.2" opacity="0.7"/>
+                <path d="M170,60 Q158,63 145,65" fill="none" stroke="#4a9fe0" stroke-width="1.2" opacity="0.7"/>
+                <path d="M100,80 Q118,83 138,85" fill="none" stroke="#4a9fe0" stroke-width="0.9" opacity="0.6"/>
+                <path d="M155,80 Q148,83 138,85" fill="none" stroke="#4a9fe0" stroke-width="0.9" opacity="0.6"/>
+                <path d="M138,85 Q138,97 138,110" fill="none" stroke="#4a9fe0" stroke-width="1.5" opacity="0.8"/>
+                <path d="M90,15 Q110,10 155,8 Q195,6 225,20 Q255,34 260,70 Q265,100 240,115 Q200,125 155,125 Q110,125 80,115 Q55,105 52,70 Q50,40 90,15" fill="none" stroke="rgba(200,131,42,0.6)" stroke-width="2" stroke-dasharray="4,3"/>
+                <text x="8" y="12" font-family="monospace" font-size="7" fill="#4a9fe0">HYDROLOGICAL</text>
+              </svg>
+            </div>
+            <div class="card-body">
+              <div class="card-tag">Watershed · Python Scripting · DEM</div>
+              <div class="card-title">Hydrological & Morphometric Analysis</div>
+              <div class="card-desc">Automated basin delineation from DEM data using Python scripting. Computed morphometric parameters (drainage density, stream order) to produce watershed and flood risk maps.</div>
+              <div class="card-tools">
+                <span class="tool-pill">ArcGIS Pro</span>
+                <span class="tool-pill">Python</span>
+                <span class="tool-pill">DEM Processing</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    <section id="portfolio">
+        <div class="section-header">
+          <span class="section-num">02 —</span>
+          <h2>Portfolio <span class="rule"></span></h2>
+        </div>
+
+        <div class="portfolio-tabs">
+          <button class="tab-btn active" onclick="switchTab(this,'work')">Working Projects</button>
+          <button class="tab-btn" onclick="switchTab(this,'client')">Client Work & Research</button>
+        </div>
+
+        <div class="tab-panel active" id="tab-work">
+          <div class="project-card">
+            <div class="project-year">2024 — 2025</div>
+            <div class="project-title">Wind Energy Site Suitability</div>
+            <div class="project-desc">Utilized QGIS spatial analysis tools to process multiple spatial layers—including administrative boundaries, highway networks, government offices, and wind data—to identify optimal locations for wind energy development based on specific site requirements.</div>
+            <span class="project-tag">QGIS Spatial Analysis</span>
+          </div>
+          <div class="project-card">
+            <div class="project-year">2024 — COMPLETED</div>
+            <div class="project-title">LULC Change Detection using GEE</div>
+            <div class="project-desc">Executed multi-temporal supervised image classification on Sentinel-2 imagery via Google Earth Engine JavaScript API, quantifying urban expansion and vegetation loss.</div>
+            <span class="project-tag">Remote Sensing</span>
+          </div>
+          <div class="project-card">
+            <div class="project-year">2023 — 2024</div>
+            <div class="project-title">Hydrological & Morphometric Basin Analysis</div>
+            <div class="project-desc">Developed Python scripts to automate basin delineation and compute drainage density, bifurcation ratios, and flood risk mapping directly from DEM datasets.</div>
+            <span class="project-tag">Hydrological Modelling</span>
+          </div>
+          <div class="project-card">
+            <div class="project-year">2022 — 2023</div>
+            <div class="project-title">Urban GIS Database Development</div>
+            <div class="project-desc">Digitized 150+ urban features; standardized coordinate projections, metadata schemas, and geodatabase structure adhering to strict enterprise GIS standards.</div>
+            <span class="project-tag">Database Management</span>
+          </div>
+        </div>
+
+        <div class="tab-panel" id="tab-client">
+          <div class="project-card">
+            <div class="project-year">Feb 2026 — PRESENT</div>
+            <div class="project-title">Enterprise GIS Automation (MAPOG)</div>
+            <div class="project-desc">Managing enterprise GIS data and initiating the development of new automation tools and remote sensing features using Python (GeoPandas, Pandas) to streamline commercial spatial workflows.</div>
+            <span class="project-tag">Python Automation</span>
+          </div>
+          <div class="project-card">
+            <div class="project-year">Feb 2026 — PRESENT</div>
+            <div class="project-title">Catchment Mapping & Spatial Market Analysis</div>
+            <div class="project-desc">Delivering data-driven thematic maps and interactive geospatial dashboards for business clients, translating complex geographical data into direct market insights.</div>
+            <span class="project-tag">Business Analytics</span>
+          </div>
+          <div class="project-card">
+            <div class="project-year">COMPLETED</div>
+            <div class="project-title">Toposheet Georeferencing & Data Creation</div>
+            <div class="project-desc">Performed precise georeferencing of legacy topographic sheets and digitized new spatial features to generate updated, accurate vector datasets for GIS analysis.</div>
+            <span class="project-tag">Data Creation & Georeferencing</span>
+          </div>
+          <div class="project-card">
+            <div class="project-year">2024 · IN REVIEW</div>
+            <div class="project-title">Electric Infrastructure Spatial Plotting</div>
+            <div class="project-desc">Accurately plotted approximately 1,000 electric transmission towers from PDF schematics, utilizing bearing angles and distance measurements for precise spatial mapping.</div>
+            <span class="project-tag">QGIS & Python</span>
+          </div>
+          <div class="project-card">
+            <div class="project-year">2022 · AUTOMATION</div>
+            <div class="project-title">Water Quality Graph Generator</div>
+            <div class="project-desc">Developed a Python-based automation script to dynamically generate essential water quality visualizations (e.g., Grov and Willov graphs) directly from CSV datasets.</div>
+            <span class="project-tag">Python & Data Viz</span>
+          </div>
+          <div class="project-card">
+            <div class="project-year">2023 · GEE</div>
+            <div class="project-title">Automated Quarry & Mine Detection</div>
+            <div class="project-desc">Developed a JavaScript-based machine learning model within Google Earth Engine (GEE). By training the model on specific pixel values, the script automatically detects and maps quarry and mining locations across any given area of interest.</div>
+            <span class="project-tag">GEE & Machine Learning</span>
+          </div>
+          <div class="project-card">
+            <div class="project-year">2023 · ANALYSIS</div>
+            <div class="project-title">Solar Farm Site Suitability Analysis</div>
+            <div class="project-desc">Multi-criteria evaluation of solar installation sites using slope, aspect, land use, grid proximity and irradiance data.</div>
+            <span class="project-tag">Energy</span>
+          </div>
+          <div class="project-card">
+            <div class="project-year">2022 · PUBLISHED</div>
+            <div class="project-title">LULC of Indore Region</div>
+            <div class="project-desc">Multi-decadal study on cropland fragmentation in MP using object-based image analysis and GIS spatial metrics.</div>
+            <span class="project-tag">Research Paper</span>
+          </div>
+          <div class="project-card">
+            <div class="project-year">2021 · PUBLISHED</div>
+            <div class="project-title">Groundwater Potential Zone Delineation</div>
+            <div class="project-desc">Integration of geology, lineament density, drainage density and LULC for groundwater prospecting using AHP-GIS.</div>
+            <span class="project-tag">Research Paper</span>
+          </div>
+        </div>
+      </section>
+
+      <section id="about">
+        <div class="section-header">
+          <span class="section-num">03 —</span>
+          <h2>About <span class="rule"></span></h2>
+        </div>
+        <p class="about-text">
+          A dedicated <strong>GIS Analyst & Geospatial Executive</strong> with a strong academic foundation in Geology and Computer Science. I specialize in spatial data science, cartographic design, and Python-based automation. Whether managing enterprise workflows, standardizing geodatabases, or conducting complex remote sensing research, I transform raw geodata into precise, actionable insights.
+        </p>
+        <p class="about-text" style="margin-top:14px;">
+          My expertise spans the complete GIS lifecycle — from <strong>raw data acquisition</strong> and satellite imagery processing to <strong>advanced morphometric modelling</strong> and stakeholder reporting. I believe every map is an argument, and every dataset has a spatial story waiting to be revealed.
+        </p>
+        
+        <div class="skills-grid">
+          <div class="skill-block">
+            <div class="skill-block-title">Software</div>
+            <div class="skill-block-items">ArcGIS Pro<br>QGIS 3.x<br>Google Earth Engine<br>ERDAS Imagine<br>Google Earth Pro</div>
+          </div>
+          <div class="skill-block">
+            <div class="skill-block-title">Programming</div>
+            <div class="skill-block-items">Python (GeoPandas)<br>JavaScript (GEE API)<br>NumPy & Pandas<br>SQL<br>Workflow Automation</div>
+          </div>
+          <div class="skill-block">
+            <div class="skill-block-title">Domains</div>
+            <div class="skill-block-items">Spatial Analysis<br>Remote Sensing<br>Hydrological Modelling<br>Geodatabase Mgmt.<br>Change Detection</div>
+          </div>
+        </div>
+      </section>
+      <!-- ── CONTACT ── -->
+      <section id="contact">
+        <div class="section-header">
+          <span class="section-num">04 —</span>
+          <h2>Contact <span class="rule"></span></h2>
+        </div>
+        <div class="contact-grid">
+          <div class="contact-item">
+            <div class="contact-icon">📧</div>
+            <div>
+              <div class="contact-label">Email</div>
+              <div class="contact-value">lokeshsahu7772@gmail.com</div>
+            </div>
+          </div>
+          <div class="contact-item">
+            <div class="contact-icon">📍</div>
+            <div>
+              <div class="contact-label">Location</div>
+              <div class="contact-value">Indore, Madhya Pradesh, India</div>
+            </div>
+          </div>
+          <div class="contact-item">
+            <div class="contact-icon">🎓</div>
+            <div>
+              <div class="contact-label">Affiliation</div>
+              <div class="contact-value">DAVV INDORE/HOLKAR SCIENCE COLLEGE,INDORE</div>
+            </div>
+          </div>
+          <div class="contact-item">
+  <div class="contact-icon">🔗</div>
+  <div>
+    <div class="contact-label">LinkedIn</div>
+    <div class="contact-value">
+      <a href="https://www.linkedin.com/in/lokesh-sahu-38102923b" target="_blank" style="color: inherit; text-decoration: none;">
+        linkedin.com/in/lokesh-sahu
+      </a>
+    </div>
+  </div>
+</div>
+<div class="contact-item">
+  <div class="contact-icon">💻</div>
+  <div>
+    <div class="contact-label">GitHub</div>
+    <div class="contact-value">
+      <a href="https://github.com/lokeshsahu7772" target="_blank" style="color: inherit; text-decoration: none;">
+        github.com/lokeshsahu7772
+      </a>
+    </div>
+  </div>
+</div>
+      </section>
+
+      <footer>
+        <div class="footer-coord">23°11′N 75°46′E — Indore, MP</div>
+        <div class="footer-copy">© 2025 GeoAnalyst Studio. All rights reserved.</div>
+      </footer>
+    </div>
+
+    <!-- ═══ RIGHT PANEL ═══ -->
+    <div class="right-panel">
+
+     <div class="widget">
+        <div class="widget-title">All Services</div>
+        
+        <div class="service-list-item" onclick="window.open('https://drive.google.com/drive/folders/1cmvIOiiAaYMaOPOzeoRxn9YIan8fXa-o?usp=drive_link', '_blank')">
+          <span class="service-dot"></span> Digitization
+        </div>
+        
+        <div class="service-list-item" onclick="window.open('https://drive.google.com/drive/folders/1HyDCKzQbapM6yZzZ7J_QkATZL_Y0Moa2?usp=drive_link', '_blank')">
+          <span class="service-dot"></span> Thematic Mapping
+        </div>
+        
+        <div class="service-list-item" onclick="window.open('https://drive.google.com/drive/folders/1hhpQ66Fi_rUXwrhl0KVIJLvY4nEYtqba?usp=drive_link', '_blank')">
+          <span class="service-dot"></span> LULC Analysis
+        </div>
+        
+        <div class="service-list-item" onclick="window.open('https://drive.google.com/drive/folders/11d45E8TTBqU-sSVrk2eHbwFgNhjlv1ep?usp=drive_link', '_blank')">
+          <span class="service-dot"></span> Morphometric Analysis
+        </div>
+        
+        <div class="service-list-item" onclick="window.open('YOUR_DRIVE_LINK_HERE', '_blank')">
+          <span class="service-dot"></span> Watershed Delineation
+        </div>
+        
+        <div class="service-list-item" onclick="window.open('YOUR_DRIVE_LINK_HERE', '_blank')">
+          <span class="service-dot"></span> Change Detection
+        </div>
+        
+        <div class="service-list-item" onclick="window.open('YOUR_DRIVE_LINK_HERE', '_blank')">
+          <span class="service-dot"></span> DEM & Terrain Analysis
+        </div>
+        
+        <div class="service-list-item" onclick="window.open('YOUR_DRIVE_LINK_HERE', '_blank')">
+          <span class="service-dot"></span> Cartographic Design
+        </div>
+        
+      </div>
+      <div class="widget">
+        <div class="widget-title">Curriculum Vitae</div>
+        <a class="cv-widget-btn" href="https://drive.google.com/drive/folders/178B-bRUrLzXB4BT2IRgzD3-Fuxk42mkP?usp=drive_link" target="_blank">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M8 1v9M8 10l-3-3M8 10l3-3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 13h12" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+          Download CV · PDF
+        </a>
+        <div class="cv-meta">Updated March 2025 · 2-page academic CV</div>
+      </div>
+
+      <!-- Expertise Meters -->
+      <div class="widget">
+        <div class="widget-title">Expertise Level</div>
+        <div class="meter-item">
+          <div class="meter-label"><span>ArcGIS / QGIS</span><span>96%</span></div>
+          <div class="meter-bar"><div class="meter-fill" style="width:96%"></div></div>
+        </div>
+        <div class="meter-item">
+          <div class="meter-label"><span>Remote Sensing</span><span>92%</span></div>
+          <div class="meter-bar"><div class="meter-fill" style="width:92%"></div></div>
+        </div>
+        <div class="meter-item">
+          <div class="meter-label"><span>LULC Classification</span><span>90%</span></div>
+          <div class="meter-bar"><div class="meter-fill" style="width:90%"></div></div>
+        </div>
+        <div class="meter-item">
+          <div class="meter-label"><span>Python / GEE</span><span>80%</span></div>
+          <div class="meter-bar"><div class="meter-fill" style="width:80%"></div></div>
+        </div>
+        <div class="meter-item">
+          <div class="meter-label"><span>Morphometric Analysis</span><span>94%</span></div>
+          <div class="meter-bar"><div class="meter-fill" style="width:94%"></div></div>
+        </div>
+      </div>
+
+      <!-- Service Request CTA Widget -->
+      <div class="widget">
+        <div class="widget-title">Start a Project</div>
+        <p class="cta-desc">Have a GIS project in mind? Submit your requirements and get a response within 24 hours.</p>
+        <button class="cta-widget-btn" onclick="openPopup()">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M14 2L9 7M14 2H10M14 2V6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 3H3a1 1 0 00-1 1v9a1 1 0 001 1h9a1 1 0 001-1V9" stroke="currentColor" stroke-width="1.3"/></svg>
+          Request a Service
+        </button>
+      </div>
+
+    </div><!-- end right panel -->
+
+  </div><!-- end content grid -->
+</main>
+
+<!-- ════════════════ SERVICE REQUEST POPUP ════════════════ -->
+<div id="popup-overlay" onclick="handleOverlayClick(event)">
+  <div class="popup">
+    <div class="popup-header">
+      <button class="popup-close" onclick="closePopup()">✕</button>
+      <div class="popup-tag">GeoAnalyst Studio</div>
+      <div class="popup-title">Service Request</div>
+      <div class="popup-sub">Fill in your project details — I'll respond within 24 hours.</div>
+    </div>
+    <div class="popup-body">
+
+      <div id="form-content">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="f-name">Your Name *</label>
+            <input class="form-input" id="f-name" type="text" placeholder="Full name" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f-email">Email Address *</label>
+            <input class="form-input" id="f-email" type="email" placeholder="you@email.com" required>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="f-work">Type of Work / Service *</label>
+          <select class="form-select" id="f-work">
+            <option value="">— Select a service —</option>
+            <option>Digitization</option>
+            <option>Thematic Mapping</option>
+            <option>LULC Analysis</option>
+            <option>Morphometric Analysis</option>
+            <option>Watershed Delineation</option>
+            <option>Change Detection</option>
+            <option>DEM & Terrain Analysis</option>
+            <option>Cartographic Design</option>
+            <option>Research Collaboration</option>
+            <option>Custom / Other</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="f-desc">Project Description *</label>
+          <textarea class="form-textarea" id="f-desc" placeholder="Briefly describe your project, study area, data available, and expected outputs…"></textarea>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="f-duration">Project Duration</label>
+            <select class="form-select" id="f-duration">
+              <option value="">— Select duration —</option>
+              <option>Less than 1 week</option>
+              <option>1–2 weeks</option>
+              <option>2–4 weeks</option>
+              <option>1–3 months</option>
+              <option>3–6 months</option>
+              <option>6+ months / Ongoing</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="f-budget">Budget Range (INR)</label>
+            <select class="form-select" id="f-budget">
+              <option value="">— Select budget —</option>
+              <option>Under ₹5,000</option>
+              <option>₹5,000 – ₹15,000</option>
+              <option>₹15,000 – ₹30,000</option>
+              <option>₹30,000 – ₹60,000</option>
+              <option>₹60,000 – ₹1,00,000</option>
+              <option>Above ₹1,00,000</option>
+              <option>Discuss / Open</option>
+            </select>
+          </div>
+        </div>
+
+        <button class="submit-btn" onclick="submitForm()">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 8h12M10 4l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Send Request via Email
+        </button>
+        <p class="form-note">
+          ✉ This will open your email client pre-filled and send the request to the GeoAnalyst inbox.<br>
+          Your data is never stored on this page.
+        </p>
+      </div>
+
+      <!-- Success State -->
+      <div id="success-msg">
+        <div class="check">✓</div>
+        <h3>Request Sent!</h3>
+        <p>Thank you for reaching out.<br>Your email client should have opened with the request pre-filled.<br>Expect a response within 24 hours.</p>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+  
+  // ── POPUP OPEN / CLOSE ──
+  function openPopup() {
+    document.getElementById('popup-overlay').classList.add('show');
+    document.getElementById('form-content').style.display = 'block';
+    document.getElementById('success-msg').style.display = 'none';
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closePopup() {
+    document.getElementById('popup-overlay').classList.remove('show');
+    document.body.style.overflow = '';
+  }
+
+  function handleOverlayClick(e) {
+    if (e.target === document.getElementById('popup-overlay')) closePopup();
+  }
+
+  // Escape key closes popup
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closePopup(); });
+
+  // ── FORM SUBMIT → mailto to Gmail ──
+  function submitForm() {
+    const name     = document.getElementById('f-name').value.trim();
+    const email    = document.getElementById('f-email').value.trim();
+    const work     = document.getElementById('f-work').value;
+    const desc     = document.getElementById('f-desc').value.trim();
+    const duration = document.getElementById('f-duration').value;
+    const budget   = document.getElementById('f-budget').value;
+
+    if (!name || !email || !work || !desc) {
+      alert('Please fill in all required fields (Name, Email, Work Type, Description).');
+      return;
+    }
+
+    // ── REPLACE THIS WITH YOUR ACTUAL GMAIL ADDRESS ──
+    const toEmail = 'your.lokeshsahu7772@gmail.com';
+
+    const subject = encodeURIComponent(`[Service Request] ${work} — ${name}`);
+
+    const body = encodeURIComponent(
+`GeoAnalyst Studio — Service Request
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Name        : ${name}
+Email       : ${email}
+Service     : ${work}
+Duration    : ${duration || 'Not specified'}
+Budget      : ${budget || 'Not specified'}
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Project Description:
+${desc}
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Sent from GeoAnalyst Studio Portfolio Website`
+    );
+
+    window.location.href = `mailto:${toEmail}?subject=${subject}&body=${body}`;
+
+    // Show success state
+    setTimeout(() => {
+      document.getElementById('form-content').style.display = 'none';
+      document.getElementById('success-msg').style.display = 'block';
+    }, 600);
+  }
+
+  // ── TABS ──
+  function switchTab(btn, tabId) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-' + tabId).classList.add('active');
+  }
+
+  // ── NAV ACTIVE ──
+  function setActive(el) {
+    document.querySelectorAll('nav a').forEach(a => a.classList.remove('active'));
+    el.classList.add('active');
+  }
+
+  // Scroll spy
+  const sections = document.querySelectorAll('section[id]');
+  const navLinks = document.querySelectorAll('nav a');
+
+  window.addEventListener('scroll', () => {
+    let cur = '';
+    sections.forEach(s => {
+      if (window.scrollY + 120 >= s.offsetTop) cur = s.id;
+    });
+    navLinks.forEach(a => {
+      a.classList.toggle('active', a.getAttribute('href') === '#' + cur);
+    });
+  }, { passive: true });
+
+  // ── CV DOWNLOAD ──
+  
+</script>
+</body>
+</html>
+
